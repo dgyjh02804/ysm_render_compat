@@ -28,17 +28,18 @@ YSM 通过 Mixin 在 `EntityRenderDispatcher.render()` 级别拦截玩家渲染�
 ./gradlew build
 ```
 
-构建产物：`build/libs/ysm_goety_revelation_compat-1.0.1.jar`
+构建产物：`build/libs/ysm_goety_revelation_compat-1.0.4.jar`
 
 ## 使用
 
 将以下 Mod 放入 Minecraft 1.20.1 Forge 的 `mods/` 文件夹：
 
-1. Goety（GoetyRevelation 的前置依赖）
-2. GoetyRevelation
-3. YSM (Yes Steve Model)
+1. Goety（GoetyRevelation 的前置依赖）— 支持 `2.5.35.1` ~ `2.5.54.5`
+2. GoetyRevelation — 支持 `2.2.6fix` ~ `2.3.3fix(1)`
+3. YSM (Yes Steve Model) — 支持 `2.6.5`
 4. ysm_goety_revelation_compat（本 Mod）
-5. 其他前置：EndingLibrary、Patchouli、Curios
+5. Curios — 支持 `5.14.1`
+6. 其他前置：Patchouli；GoetyRevelation 2.3.x 还需 EndingLibrary
 
 ### 配置
 
@@ -85,6 +86,32 @@ RenderLivingEvent.Post 触发
 - Curios 物品不再通过 `CuriosLayer` 批量渲染（会带上无关物品）。本 Mod 改为通过反射直接调用 `CuriosFinder.findCurio()` 获取物品的 `ItemStack`、`CuriosRendererRegistry.getRenderer()` 获取 `ICurioRenderer`、构建 `SlotContext` 后调用 `ICurioRenderer.render()`，确保**仅目标光环的 ICurioRenderer 被调用**，完全隔离不洁长袍等其他 Curios 物品。
 
 **Buffer 刷新：** `OdamaneHaloLayer.render()` 创建独立 BufferSource 渲染光环几何体，但在非 shader / 非特效路径下不调用 `endBatch()`。兼容层在所有图层渲染完成后显式调用 `mc.renderBuffers().bufferSource().endBatch()` 提交缓冲区，确保终末之环可见。
+
+## 更新日志
+
+### 1.0.4
+- 扩展 GoetyRevelation 兼容范围：`[2.3,)` → `[2.2,)`，现在支持 **2.2.6fix** ~ 2.3.3fix(1)
+- 验证 Goety `2.5.35.1` + GoetyRevelation `2.2.6fix`（内嵌 RevelationFix `3.7.4`）兼容性
+- 所有反射调用签名在旧版中完全一致，无需代码改动
+- Goety 2.5.35.1 无 `unholy_hat_halo` 物品，该功能自动跳过（不崩溃）
+- GoetyRevelation 2.2.x 无需 EndingLibrary
+
+### 1.0.3
+- 新增 `unholy_hat_halo`（Goety 光环变体）渲染支持
+- 每种光环独立的 `enabled` 开关，可在配置中单独关闭
+- 修复 Curios 物品隔离问题（不再误渲染不洁长袍等无关物品）
+
+### 1.0.2
+- 新增 `unholy_hat`（Goety 不洁之帽）渲染支持
+- 每种光环独立 X/Y/Z 位置偏移和旋转角度配置
+- 修复 `OdamaneHaloLayer` 不显示问题（`endBatch()` 缓冲区刷新）
+
+### 1.0.1
+- 新增 `halo_of_the_end`（终末之环）渲染支持
+- 修复光环位置在脚下而非头顶的问题（`setupAnim()` 头部旋转跟踪）
+
+### 1.0.0
+- 初始版本：支持 `ascension_halo` 和 `broken_halo` 渲染
 
 ## 作者
 

@@ -29,6 +29,9 @@ META-INF/
 # Excluded folders
 z1gned/
 
+# Test mods
+mods2/
+
 # OS
 .DS_Store
 Thumbs.db

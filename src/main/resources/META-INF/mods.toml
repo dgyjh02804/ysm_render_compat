@@ -4,7 +4,7 @@ license = "MIT"
 
 [[mods]]
 modId = "ysm_goety_revelation_compat"
-version = "1.0.3"
+version = "1.0.4"
 displayName = "YSM GoetyRevelation 兼容"
 authors = "dgyjh02804"
 description = '''
@@ -33,7 +33,7 @@ description = '''
 [[dependencies.ysm_goety_revelation_compat]]
     modId = "goety_revelation"
     mandatory = false
-    versionRange = "[2.3,)"
+    versionRange = "[2.2,)"
     ordering = "AFTER"
     side = "CLIENT"
 
