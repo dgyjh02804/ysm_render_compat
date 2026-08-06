@@ -1,6 +1,6 @@
-package com.dgy.ysmgoetycompat;
+package com.dgy.ysmrendercompat;
 
-import com.dgy.ysmgoetycompat.mixin.AccessorLivingEntityRenderer;
+import com.dgy.ysmrendercompat.mixin.AccessorLivingEntityRenderer;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
@@ -34,7 +34,7 @@ import java.util.Optional;
  * {@link PlayerRenderer} on top of YSM-customized player models.
  * <p>
  * Each halo type has its own configurable position offset (X/Y/Z pixels) and
- * rotation (X/Y/Z degrees) via {@link YsmGoetyCompatConfig}.
+ * rotation (X/Y/Z degrees) via {@link YsmRenderCompatConfig}.
  */
 @OnlyIn(Dist.CLIENT)
 public class GoetyLayerRenderer {
@@ -59,6 +59,13 @@ public class GoetyLayerRenderer {
     private static MethodHandle getRendererHandle;
     private static MethodHandle slotContextCtorHandle;
     private static MethodHandle curioRenderHandle;
+
+    // ── Reflective handles for generic Curios API detection ────────
+    private static MethodHandle getCuriosInventoryHandle;
+    private static MethodHandle lazyOptionalOrElseHandle;
+    private static MethodHandle curiosIsEquippedHandle;
+    private static MethodHandle curiosFindFirstHandle;
+    private static MethodHandle slotResultStackHandle;
 
     public static boolean hasAnyGoetyEffect(AbstractClientPlayer player) {
         return true;
@@ -157,6 +164,39 @@ public class GoetyLayerRenderer {
             } catch (Exception e) {
                 LOGGER.warn("GoetyLayerRenderer: ICurioRenderer reflection failed: {}", e.toString());
             }
+
+            // Curios API: generic Curios item detection (works for any mod's curios)
+            // CuriosApi.getCuriosInventory(LivingEntity) -> LazyOptional<ICuriosItemHandler>
+            // LazyOptional.orElse(null) -> ICuriosItemHandler | null
+            // ICuriosItemHandler.isEquipped(Item) -> boolean
+            try {
+                Class<?> curiosApi = Class.forName("top.theillusivec4.curios.api.CuriosApi");
+                MethodType mtGetInv = MethodType.methodType(
+                        net.minecraftforge.common.util.LazyOptional.class, LivingEntity.class);
+                getCuriosInventoryHandle = lookup.findStatic(curiosApi, "getCuriosInventory", mtGetInv);
+
+                Class<?> lazyOptional = net.minecraftforge.common.util.LazyOptional.class;
+                MethodType mtOrElse = MethodType.methodType(Object.class, Object.class);
+                lazyOptionalOrElseHandle = lookup.findVirtual(lazyOptional, "orElse", mtOrElse);
+
+                Class<?> curiosHandler = Class.forName(
+                        "top.theillusivec4.curios.api.type.capability.ICuriosItemHandler");
+                MethodType mtIsEquipped = MethodType.methodType(boolean.class, Item.class);
+                curiosIsEquippedHandle = lookup.findVirtual(curiosHandler, "isEquipped", mtIsEquipped);
+
+                // ICuriosItemHandler.findFirstCurio(Item) -> Optional<SlotResult>
+                MethodType mtFindFirst = MethodType.methodType(Optional.class, Item.class);
+                curiosFindFirstHandle = lookup.findVirtual(curiosHandler, "findFirstCurio", mtFindFirst);
+
+                // SlotResult.stack() -> ItemStack
+                Class<?> slotResult = Class.forName("top.theillusivec4.curios.api.SlotResult");
+                MethodType mtStack = MethodType.methodType(ItemStack.class);
+                slotResultStackHandle = lookup.findVirtual(slotResult, "stack", mtStack);
+
+                LOGGER.info("GoetyLayerRenderer: generic Curios API detection initialized");
+            } catch (Exception e) {
+                LOGGER.warn("GoetyLayerRenderer: generic Curios API detection failed: {}", e.toString());
+            }
         } catch (Exception e) {
             LOGGER.warn("GoetyLayerRenderer: reflection initialization failed: {}", e.toString());
         }
@@ -206,6 +246,56 @@ public class GoetyLayerRenderer {
         Item hatHalo = ForgeRegistries.ITEMS.getValue(new ResourceLocation("goety", "unholy_hat_halo"));
         if (hatHalo == null) return false;
         try { return (boolean) hasCurioItemHandle.invoke(entity, hatHalo); } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Generic Curios item detection via the Curios API directly (no Goety dependency).
+     * Works for any Curios item from any mod.
+     */
+    private static boolean hasCurioGeneric(LivingEntity entity, Item item) {
+        initReflection();
+        if (getCuriosInventoryHandle == null || lazyOptionalOrElseHandle == null
+                || curiosIsEquippedHandle == null) return false;
+        try {
+            Object lazyOpt = getCuriosInventoryHandle.invoke(entity);
+            if (lazyOpt == null) return false;
+            Object handler = lazyOptionalOrElseHandle.invoke(lazyOpt, null);
+            if (handler == null) return false;
+            return (boolean) curiosIsEquippedHandle.invoke(handler, item);
+        } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Checks whether the entity wears a {@code the_domain_of_fade} from FantasyEnding.
+     */
+    private static boolean hasDomainOfFade(LivingEntity entity) {
+        Item item = ForgeRegistries.ITEMS.getValue(
+                new ResourceLocation("fantasy_ending", "the_domain_of_fade"));
+        if (item == null) return false;
+        // Try Goety's CuriosFinder first (more robust), fall back to generic Curios API
+        if (hasCurioItemHandle != null) {
+            try { return (boolean) hasCurioItemHandle.invoke(entity, item); } catch (Throwable t) { /* fallback */ }
+        }
+        return hasCurioGeneric(entity, item);
+    }
+
+    /**
+     * Generic Curios ItemStack lookup via the Curios API directly (no Goety dependency).
+     * Used as a fallback when Goety's {@code CuriosFinder.findCurio} is unavailable.
+     */
+    private static ItemStack findCurioGeneric(LivingEntity entity, Item item) {
+        if (getCuriosInventoryHandle == null || lazyOptionalOrElseHandle == null
+                || curiosFindFirstHandle == null || slotResultStackHandle == null)
+            return ItemStack.EMPTY;
+        try {
+            Object lazyOpt = getCuriosInventoryHandle.invoke(entity);
+            if (lazyOpt == null) return ItemStack.EMPTY;
+            Object handler = lazyOptionalOrElseHandle.invoke(lazyOpt, null);
+            if (handler == null) return ItemStack.EMPTY;
+            Optional<?> opt = (Optional<?>) curiosFindFirstHandle.invoke(handler, item);
+            if (opt == null || !opt.isPresent()) return ItemStack.EMPTY;
+            return (ItemStack) slotResultStackHandle.invoke(opt.get());
+        } catch (Throwable t) { return ItemStack.EMPTY; }
     }
 
     public static void renderEffects(
@@ -276,24 +366,24 @@ public class GoetyLayerRenderer {
 
                 if (layerName.contains("Halo")) {
                     if (hasBrokenHalo(player)) {
-                        if (!YsmGoetyCompatConfig.brokenHaloEnabled.get()) continue;
+                        if (!YsmRenderCompatConfig.brokenHaloEnabled.get()) continue;
                         offsets = new HaloOffsets(
-                                YsmGoetyCompatConfig.brokenHaloXOffset.get(),
-                                YsmGoetyCompatConfig.brokenHaloYOffset.get(),
-                                YsmGoetyCompatConfig.brokenHaloZOffset.get(),
-                                YsmGoetyCompatConfig.brokenHaloXRot.get(),
-                                YsmGoetyCompatConfig.brokenHaloYRot.get(),
-                                YsmGoetyCompatConfig.brokenHaloZRot.get()
+                                YsmRenderCompatConfig.brokenHaloXOffset.get(),
+                                YsmRenderCompatConfig.brokenHaloYOffset.get(),
+                                YsmRenderCompatConfig.brokenHaloZOffset.get(),
+                                YsmRenderCompatConfig.brokenHaloXRot.get(),
+                                YsmRenderCompatConfig.brokenHaloYRot.get(),
+                                YsmRenderCompatConfig.brokenHaloZRot.get()
                         );
                     } else if (hasHalo(player)) {
-                        if (!YsmGoetyCompatConfig.ascensionHaloEnabled.get()) continue;
+                        if (!YsmRenderCompatConfig.ascensionHaloEnabled.get()) continue;
                         offsets = new HaloOffsets(
-                                YsmGoetyCompatConfig.ascensionHaloXOffset.get(),
-                                YsmGoetyCompatConfig.ascensionHaloYOffset.get(),
-                                YsmGoetyCompatConfig.ascensionHaloZOffset.get(),
-                                YsmGoetyCompatConfig.ascensionHaloXRot.get(),
-                                YsmGoetyCompatConfig.ascensionHaloYRot.get(),
-                                YsmGoetyCompatConfig.ascensionHaloZRot.get()
+                                YsmRenderCompatConfig.ascensionHaloXOffset.get(),
+                                YsmRenderCompatConfig.ascensionHaloYOffset.get(),
+                                YsmRenderCompatConfig.ascensionHaloZOffset.get(),
+                                YsmRenderCompatConfig.ascensionHaloXRot.get(),
+                                YsmRenderCompatConfig.ascensionHaloYRot.get(),
+                                YsmRenderCompatConfig.ascensionHaloZRot.get()
                         );
                     }
                     // If neither halo type, offsets stays null → skip.
@@ -362,16 +452,16 @@ public class GoetyLayerRenderer {
             PlayerRenderer playerRenderer
     ) {
         // halo_of_the_end
-        if (YsmGoetyCompatConfig.haloOfTheEndEnabled.get() && hasOdamane(player)) {
+        if (YsmRenderCompatConfig.haloOfTheEndEnabled.get() && hasOdamane(player)) {
             Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("goety_revelation", "halo_of_the_end"));
             if (item != null) {
                 HaloOffsets offsets = new HaloOffsets(
-                        YsmGoetyCompatConfig.haloOfTheEndXOffset.get(),
-                        YsmGoetyCompatConfig.haloOfTheEndYOffset.get(),
-                        YsmGoetyCompatConfig.haloOfTheEndZOffset.get(),
-                        YsmGoetyCompatConfig.haloOfTheEndXRot.get(),
-                        YsmGoetyCompatConfig.haloOfTheEndYRot.get(),
-                        YsmGoetyCompatConfig.haloOfTheEndZRot.get()
+                        YsmRenderCompatConfig.haloOfTheEndXOffset.get(),
+                        YsmRenderCompatConfig.haloOfTheEndYOffset.get(),
+                        YsmRenderCompatConfig.haloOfTheEndZOffset.get(),
+                        YsmRenderCompatConfig.haloOfTheEndXRot.get(),
+                        YsmRenderCompatConfig.haloOfTheEndYRot.get(),
+                        YsmRenderCompatConfig.haloOfTheEndZRot.get()
                 );
                 renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
                         packedLight, limbSwing, limbSwingAmount, partialTick,
@@ -380,16 +470,16 @@ public class GoetyLayerRenderer {
         }
 
         // unholy_hat
-        if (YsmGoetyCompatConfig.unholyHatEnabled.get() && hasUnholyHat(player)) {
+        if (YsmRenderCompatConfig.unholyHatEnabled.get() && hasUnholyHat(player)) {
             Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("goety", "unholy_hat"));
             if (item != null) {
                 HaloOffsets offsets = new HaloOffsets(
-                        YsmGoetyCompatConfig.unholyHatXOffset.get(),
-                        YsmGoetyCompatConfig.unholyHatYOffset.get(),
-                        YsmGoetyCompatConfig.unholyHatZOffset.get(),
-                        YsmGoetyCompatConfig.unholyHatXRot.get(),
-                        YsmGoetyCompatConfig.unholyHatYRot.get(),
-                        YsmGoetyCompatConfig.unholyHatZRot.get()
+                        YsmRenderCompatConfig.unholyHatXOffset.get(),
+                        YsmRenderCompatConfig.unholyHatYOffset.get(),
+                        YsmRenderCompatConfig.unholyHatZOffset.get(),
+                        YsmRenderCompatConfig.unholyHatXRot.get(),
+                        YsmRenderCompatConfig.unholyHatYRot.get(),
+                        YsmRenderCompatConfig.unholyHatZRot.get()
                 );
                 renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
                         packedLight, limbSwing, limbSwingAmount, partialTick,
@@ -398,16 +488,35 @@ public class GoetyLayerRenderer {
         }
 
         // unholy_hat_halo (halo-only variant)
-        if (YsmGoetyCompatConfig.unholyHatHaloEnabled.get() && hasUnholyHatHalo(player)) {
+        if (YsmRenderCompatConfig.unholyHatHaloEnabled.get() && hasUnholyHatHalo(player)) {
             Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("goety", "unholy_hat_halo"));
             if (item != null) {
                 HaloOffsets offsets = new HaloOffsets(
-                        YsmGoetyCompatConfig.unholyHatHaloXOffset.get(),
-                        YsmGoetyCompatConfig.unholyHatHaloYOffset.get(),
-                        YsmGoetyCompatConfig.unholyHatHaloZOffset.get(),
-                        YsmGoetyCompatConfig.unholyHatHaloXRot.get(),
-                        YsmGoetyCompatConfig.unholyHatHaloYRot.get(),
-                        YsmGoetyCompatConfig.unholyHatHaloZRot.get()
+                        YsmRenderCompatConfig.unholyHatHaloXOffset.get(),
+                        YsmRenderCompatConfig.unholyHatHaloYOffset.get(),
+                        YsmRenderCompatConfig.unholyHatHaloZOffset.get(),
+                        YsmRenderCompatConfig.unholyHatHaloXRot.get(),
+                        YsmRenderCompatConfig.unholyHatHaloYRot.get(),
+                        YsmRenderCompatConfig.unholyHatHaloZRot.get()
+                );
+                renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
+                        packedLight, limbSwing, limbSwingAmount, partialTick,
+                        ageInTicks, netHeadYaw, headPitch, playerRenderer);
+            }
+        }
+
+        // the_domain_of_fade (FantasyEnding)
+        if (YsmRenderCompatConfig.domainOfFadeEnabled.get() && hasDomainOfFade(player)) {
+            Item item = ForgeRegistries.ITEMS.getValue(
+                    new ResourceLocation("fantasy_ending", "the_domain_of_fade"));
+            if (item != null) {
+                HaloOffsets offsets = new HaloOffsets(
+                        YsmRenderCompatConfig.domainOfFadeXOffset.get(),
+                        YsmRenderCompatConfig.domainOfFadeYOffset.get(),
+                        YsmRenderCompatConfig.domainOfFadeZOffset.get(),
+                        YsmRenderCompatConfig.domainOfFadeXRot.get(),
+                        YsmRenderCompatConfig.domainOfFadeYRot.get(),
+                        YsmRenderCompatConfig.domainOfFadeZRot.get()
                 );
                 renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
                         packedLight, limbSwing, limbSwingAmount, partialTick,
@@ -431,12 +540,18 @@ public class GoetyLayerRenderer {
             float ageInTicks, float netHeadYaw, float headPitch,
             PlayerRenderer playerRenderer
     ) {
-        if (findCurioHandle == null || getRendererHandle == null
+        if (getRendererHandle == null
                 || slotContextCtorHandle == null || curioRenderHandle == null) return;
 
         try {
             // 1. Get the ItemStack from the player's curios inventory
-            ItemStack stack = (ItemStack) findCurioHandle.invoke(player, item);
+            // Prefer Goety's CuriosFinder, fall back to generic Curios API
+            ItemStack stack;
+            if (findCurioHandle != null) {
+                stack = (ItemStack) findCurioHandle.invoke(player, item);
+            } else {
+                stack = findCurioGeneric(player, item);
+            }
             if (stack == null || stack.isEmpty()) return;
 
             // 2. Get the registered ICurioRenderer for this item
@@ -507,6 +622,11 @@ public class GoetyLayerRenderer {
         getRendererHandle = null;
         slotContextCtorHandle = null;
         curioRenderHandle = null;
+        getCuriosInventoryHandle = null;
+        lazyOptionalOrElseHandle = null;
+        curiosIsEquippedHandle = null;
+        curiosFindFirstHandle = null;
+        slotResultStackHandle = null;
         LOGGER.debug("GoetyLayerRenderer cache invalidated");
     }
 }

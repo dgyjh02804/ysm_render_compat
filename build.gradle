@@ -6,11 +6,11 @@ plugins {
     id 'org.spongepowered.mixin' version '0.7.+'
 }
 
-version = '1.0.4'
-group = 'com.dgy.ysmgoetycompat'
+version = '1.0.5'
+group = 'com.dgy.ysmrendercompat'
 
 base {
-    archivesName = 'ysm_goety_revelation_compat'
+    archivesName = 'ysm_render_compat'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -25,9 +25,9 @@ minecraft {
             workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
-            property 'forge.enabledGameTestNamespaces', 'ysm_goety_revelation_compat'
+            property 'forge.enabledGameTestNamespaces', 'ysm_render_compat'
             mods {
-                ysm_goety_revelation_compat {
+                ysm_render_compat {
                     source sourceSets.main
                 }
             }
@@ -37,9 +37,9 @@ minecraft {
             workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
-            property 'forge.enabledGameTestNamespaces', 'ysm_goety_revelation_compat'
+            property 'forge.enabledGameTestNamespaces', 'ysm_render_compat'
             mods {
-                ysm_goety_revelation_compat {
+                ysm_render_compat {
                     source sourceSets.main
                 }
             }
@@ -59,22 +59,22 @@ dependencies {
 }
 
 mixin {
-    add sourceSets.main, 'ysm_goety_revelation_compat.refmap.json'
-    config 'ysm_goety_revelation_compat.mixins.json'
+    add sourceSets.main, 'ysm_render_compat.refmap.json'
+    config 'ysm_render_compat.mixins.json'
 }
 
 jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest {
         attributes([
-            "Specification-Title"     : "ysm_goety_revelation_compat",
+            "Specification-Title"     : "ysm_render_compat",
             "Specification-Vendor"    : "dgyjh02804",
             "Specification-Version"   : "1",
             "Implementation-Title"    : project.name,
             "Implementation-Version"  : project.jar.archiveVersion,
             "Implementation-Vendor"   : "dgyjh02804",
             "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
-            "MixinConfigs"            : "ysm_goety_revelation_compat.mixins.json"
+            "MixinConfigs"            : "ysm_render_compat.mixins.json"
         ])
     }
 }
@@ -86,7 +86,7 @@ task copyRefmapToClasses(type: Copy) {
     dependsOn compileJava
     from "${buildDir}/tmp/compileJava"
     into "${buildDir}/classes/java/main"
-    include 'ysm_goety_revelation_compat.refmap.json'
+    include 'ysm_render_compat.refmap.json'
 }
 classes.dependsOn(copyRefmapToClasses)
 

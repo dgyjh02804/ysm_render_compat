@@ -1,4 +1,4 @@
-package com.dgy.ysmgoetycompat;
+package com.dgy.ysmrendercompat;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.api.distmarker.Dist;
@@ -7,17 +7,16 @@ import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.config.ModConfig;
 
 /**
- * Client-side configuration for the YSM-GoetyRevelation compatibility mod.
+ * Client-side configuration for the YSM Render Compat mod.
  * <p>
  * Provides independent X/Y/Z position offsets and X/Y/Z rotation angles for
- * each halo type so users can fine-tune both placement and orientation of
- * {@code ascension_halo}, {@code broken_halo}, and {@code halo_of_the_end}.
+ * each halo type so users can fine-tune both placement and orientation.
  * <p>
  * Position offsets are in pixels (1 block = 16 pixels).
  * Rotation angles are in degrees.
  */
 @OnlyIn(Dist.CLIENT)
-public class YsmGoetyCompatConfig {
+public class YsmRenderCompatConfig {
 
     public static final ForgeConfigSpec CLIENT_SPEC;
 
@@ -66,10 +65,19 @@ public class YsmGoetyCompatConfig {
     public static ForgeConfigSpec.DoubleValue unholyHatHaloYRot;
     public static ForgeConfigSpec.DoubleValue unholyHatHaloZRot;
 
+    // ── the_domain_of_fade ──────────────────────────────────────────
+    public static ForgeConfigSpec.BooleanValue domainOfFadeEnabled;
+    public static ForgeConfigSpec.DoubleValue domainOfFadeXOffset;
+    public static ForgeConfigSpec.DoubleValue domainOfFadeYOffset;
+    public static ForgeConfigSpec.DoubleValue domainOfFadeZOffset;
+    public static ForgeConfigSpec.DoubleValue domainOfFadeXRot;
+    public static ForgeConfigSpec.DoubleValue domainOfFadeYRot;
+    public static ForgeConfigSpec.DoubleValue domainOfFadeZRot;
+
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
 
-        builder.comment("YSM GoetyRevelation Compatibility - Client Settings",
+        builder.comment("YSM Render Compat - Client Settings",
                 "Adjust halo positions and rotations if effects appear at the wrong location or angle.",
                 "Position offsets are in pixels (1 block = 16 pixels).",
                 "Rotation angles are in degrees.",
@@ -87,6 +95,7 @@ public class YsmGoetyCompatConfig {
         buildHaloOfTheEndSection(builder);
         buildUnholyHatSection(builder);
         buildUnholyHatHaloSection(builder);
+        buildDomainOfFadeSection(builder);
 
         CLIENT_SPEC = builder.build();
     }
@@ -194,6 +203,28 @@ public class YsmGoetyCompatConfig {
         unholyHatHaloXRot = builder.comment("X-axis rotation (degrees).").defineInRange("xRot", 0.0D, -180.0D, 180.0D);
         unholyHatHaloYRot = builder.comment("Y-axis rotation (degrees).").defineInRange("yRot", 0.0D, -180.0D, 180.0D);
         unholyHatHaloZRot = builder.comment("Z-axis rotation (degrees).").defineInRange("zRot", 180.0D, -180.0D, 180.0D);
+        builder.pop();
+
+        builder.pop();
+    }
+
+    private static void buildDomainOfFadeSection(ForgeConfigSpec.Builder builder) {
+        builder.push("the_domain_of_fade");
+        builder.comment("Position & rotation for The Domain of Fade (fantasy_ending:the_domain_of_fade).",
+                "A back-slot curios item from FantasyEnding that renders a cosmic halo effect.");
+
+        domainOfFadeEnabled = builder.comment("Whether to render this effect.").define("enabled", true);
+
+        builder.push("position");
+        domainOfFadeXOffset = builder.comment("Horizontal offset (pixels).").defineInRange("xOffset", 0.0D, -128.0D, 128.0D);
+        domainOfFadeYOffset = builder.comment("Vertical offset (pixels).").defineInRange("yOffset", 20.0D, 0.0D, 128.0D);
+        domainOfFadeZOffset = builder.comment("Forward/back offset (pixels).").defineInRange("zOffset", 2.0D, -128.0D, 128.0D);
+        builder.pop();
+
+        builder.push("rotation");
+        domainOfFadeXRot = builder.comment("X-axis rotation (degrees). Positive = tilt downward, negative = tilt upward.").defineInRange("xRot", 0.0D, -180.0D, 180.0D);
+        domainOfFadeYRot = builder.comment("Y-axis rotation (degrees).").defineInRange("yRot", 0.0D, -180.0D, 180.0D);
+        domainOfFadeZRot = builder.comment("Z-axis rotation (degrees).").defineInRange("zRot", 180.0D, -180.0D, 180.0D);
         builder.pop();
 
         builder.pop();

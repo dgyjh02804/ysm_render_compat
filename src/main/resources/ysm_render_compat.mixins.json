@@ -1,9 +1,9 @@
 {
     "required": true,
     "minVersion": "0.8",
-    "package": "com.dgy.ysmgoetycompat.mixin",
+    "package": "com.dgy.ysmrendercompat.mixin",
     "compatibilityLevel": "JAVA_17",
-    "refmap": "ysm_goety_revelation_compat.refmap.json",
+    "refmap": "ysm_render_compat.refmap.json",
     "mixins": [],
     "client": [
         "AccessorLivingEntityRenderer"

@@ -1,4 +1,4 @@
-package com.dgy.ysmgoetycompat.mixin;
+package com.dgy.ysmrendercompat.mixin;
 
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;

@@ -1,7 +1,6 @@
-package com.dgy.ysmgoetycompat;
+package com.dgy.ysmrendercompat;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -16,14 +15,12 @@ import org.slf4j.Logger;
  * Client-side initialization and event registration.
  * <p>
  * Registers a listener for {@link RenderLivingEvent.Post} to replay
- * ALL render layers from the vanilla {@link PlayerRenderer} on top of
+ * halo render layers from the vanilla {@link PlayerRenderer} on top of
  * players rendered by non-vanilla renderers (e.g. YSM).
- * This includes GoetyRevelation layers (PlayerHaloLayer, PlayerInvulLayer),
- * CuriosLayer (which drives OdamaneHaloLayer for halo_of_the_end), and
- * any other mod-added player render layers.
+ * Supports GoetyRevelation, Goety, and FantasyEnding halos.
  */
 @OnlyIn(Dist.CLIENT)
-public class YsmGoetyCompatClient {
+public class YsmRenderCompatClient {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static boolean initialized = false;
@@ -34,25 +31,23 @@ public class YsmGoetyCompatClient {
 
         boolean goetyLoaded = ModList.get().isLoaded("goety_revelation");
         boolean ysmLoaded = ModList.get().isLoaded("yes_steve_model");
+        boolean fantasyLoaded = ModList.get().isLoaded("fantasy_ending");
 
-        LOGGER.info("GoetyRevelation: {}, YSM: {}", goetyLoaded, ysmLoaded);
-
-        // Client config was already registered in the @Mod constructor
-        // so the in-game Mods screen can detect it.
+        LOGGER.info("GoetyRevelation: {}, YSM: {}, FantasyEnding: {}", goetyLoaded, ysmLoaded, fantasyLoaded);
 
         // Register on the Forge EVENT_BUS (not mod bus) for render events
-        MinecraftForge.EVENT_BUS.addListener(YsmGoetyCompatClient::onRenderLivingPost);
+        MinecraftForge.EVENT_BUS.addListener(YsmRenderCompatClient::onRenderLivingPost);
 
         // Register resource reload listener to invalidate cached layers
-        MinecraftForge.EVENT_BUS.addListener(YsmGoetyCompatClient::onAddReloadListener);
+        MinecraftForge.EVENT_BUS.addListener(YsmRenderCompatClient::onAddReloadListener);
 
-        LOGGER.info("YSM GoetyRevelation Compat initialized");
+        LOGGER.info("YSM Render Compat initialized");
     }
 
     /**
      * Fired after every living entity is rendered.
      * If a non-vanilla renderer (e.g. YSM) handled the player, we replay
-     * ALL layers from the vanilla PlayerRenderer to restore mod-added effects.
+     * halo layers from the vanilla PlayerRenderer to restore mod-added effects.
      */
     private static void onRenderLivingPost(RenderLivingEvent.Post event) {
         // Only handle players
@@ -61,7 +56,7 @@ public class YsmGoetyCompatClient {
         // Skip if the vanilla PlayerRenderer handled this player (layers already ran)
         if (event.getRenderer() instanceof PlayerRenderer) return;
 
-        // Replay all vanilla PlayerRenderer layers on top of the custom-rendered model
+        // Replay halo render layers on top of the custom-rendered model
         GoetyLayerRenderer.renderEffects(
                 player,
                 event.getPoseStack(),
