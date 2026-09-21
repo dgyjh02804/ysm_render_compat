@@ -35,7 +35,7 @@ YSM 通过 Mixin 在 `EntityRenderDispatcher.render()` 级别拦截玩家渲染�
 ./gradlew build
 ```
 
-构建产物：`build/libs/ysm_render_compat-1.0.5.jar`
+构建产物：`build/libs/ysm_render_compat-1.0.6.jar`
 
 ## 使用
 
@@ -53,17 +53,18 @@ YSM 通过 Mixin 在 `EntityRenderDispatcher.render()` 级别拦截玩家渲染�
 
 进游戏 → Mods → 找到 YSM 渲染兼容 → Config（齿轮图标）→ 每种光环可独立调整位置和旋转：
 
-| 光环 | 位置 X/Y/Z (px) | 旋转 X/Y/Z (°) |
-|---|---|---|
-| `ascension_halo` | 0 / 30 / -8 | -90 / 0 / 0 |
-| `broken_halo` | 0 / 30 / -8 | -90 / 0 / 0 |
-| `halo_of_the_end` | 0 / 20 / -5 | 0 / 0 / 180 |
-| `unholy_hat` | 0 / 22 / 0 | 0 / 0 / 180 |
-| `unholy_hat_halo` | 0 / 22 / 0 | 0 / 0 / 180 |
-| `the_domain_of_fade` | 0 / 20 / 2 | 0 / 0 / 180 |
+| 光环 | 位置 X/Y/Z (px) | 旋转 X/Y/Z (°) | 大小 (scale) |
+|---|---|---|---|
+| `ascension_halo` | 0 / 30 / -8 | -90 / 0 / 0 | 1.0 |
+| `broken_halo` | 0 / 30 / -8 | -90 / 0 / 0 | 1.0 |
+| `halo_of_the_end` | 0 / 20 / -5 | 0 / 0 / 180 | 1.0 |
+| `unholy_hat` | 0 / 22 / 0 | 0 / 0 / 180 | 1.0 |
+| `unholy_hat_halo` | 0 / 22 / 0 | 0 / 0 / 180 | 1.0 |
+| `the_domain_of_fade` | 0 / 20 / 2 | 0 / 0 / 180 | 1.0 |
 
 - 位置单位：像素（1 格 = 16 像素）。X = 左右、Y = 上下、Z = 前后
 - 旋转单位：度。X = 俯仰、Y = 偏航、Z = 翻滚
+- 大小单位：倍数。1.0 = 原始大小，2.0 = 两倍大，范围 0.1 ~ 10.0
 - 每种光环均可通过 `enabled` 选项独立开关渲染
 
 ## 技术架构
@@ -100,6 +101,12 @@ RenderLivingEvent.Post 触发
 **Buffer 刷新：** `OdamaneHaloLayer.render()` 创建独立 BufferSource 渲染光环几何体，但在非 shader / 非特效路径下不调用 `endBatch()`。兼容层在所有图层渲染完成后显式调用 `mc.renderBuffers().bufferSource().endBatch()` 提交缓冲区，确保终末之环可见。
 
 ## 更新日志
+
+### 1.0.6
+- 新增**大小（scale）配置**：6 种光环各自可独立调节渲染大小
+- 默认 `1.0`（原始大小），可调范围 `0.1` ~ `10.0`，`2.0` = 两倍大
+- 缩放应用于位置偏移与旋转**之后**，因此原有的 X/Y/Z 偏移量含义不变
+- 需要重启游戏生效（或在游戏内 Mods 配置界面修改）
 
 ### 1.0.5
 - 新增 **FantasyEnding** `the_domain_of_fade`（梦幻终焉·凋零之域）渲染支持

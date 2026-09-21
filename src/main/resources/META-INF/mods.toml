@@ -4,7 +4,7 @@ license = "MIT"
 
 [[mods]]
 modId = "ysm_render_compat"
-version = "1.0.5"
+version = "1.0.6"
 displayName = "YSM Halo Compat"
 authors = "dgyjh02804"
 description = '''

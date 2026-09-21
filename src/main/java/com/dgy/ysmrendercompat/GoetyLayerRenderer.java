@@ -33,8 +33,9 @@ import java.util.Optional;
  * Core rendering bridge that re-plays halo render layers from the vanilla
  * {@link PlayerRenderer} on top of YSM-customized player models.
  * <p>
- * Each halo type has its own configurable position offset (X/Y/Z pixels) and
- * rotation (X/Y/Z degrees) via {@link YsmRenderCompatConfig}.
+ * Each halo type has its own configurable position offset (X/Y/Z pixels),
+ * rotation (X/Y/Z degrees) and render scale (size multiplier) via
+ * {@link YsmRenderCompatConfig}.
  */
 @OnlyIn(Dist.CLIENT)
 public class GoetyLayerRenderer {
@@ -72,20 +73,28 @@ public class GoetyLayerRenderer {
     }
 
     /**
-     * Holds the X/Y/Z pixel offsets and X/Y/Z rotation angles for a halo type.
+     * Holds the X/Y/Z pixel offsets, X/Y/Z rotation angles and render scale
+     * (size multiplier) for a halo type.
+     * <p>
+     * The transform order is translate → rotate → scale, so the pixel offsets
+     * keep their original meaning (offsets are NOT affected by the scale) and
+     * the scale only affects the halo's own geometry.
      */
     private static class HaloOffsets {
         final double xPixels, yPixels, zPixels;
         final double xRotDeg, yRotDeg, zRotDeg;
+        final double scale;
 
         HaloOffsets(double xPixels, double yPixels, double zPixels,
-                    double xRotDeg, double yRotDeg, double zRotDeg) {
+                    double xRotDeg, double yRotDeg, double zRotDeg,
+                    double scale) {
             this.xPixels = xPixels;
             this.yPixels = yPixels;
             this.zPixels = zPixels;
             this.xRotDeg = xRotDeg;
             this.yRotDeg = yRotDeg;
             this.zRotDeg = zRotDeg;
+            this.scale = scale;
         }
 
         void applyTo(com.mojang.blaze3d.vertex.PoseStack poseStack) {
@@ -93,6 +102,7 @@ public class GoetyLayerRenderer {
             if (xRotDeg != 0.0D) poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees((float) xRotDeg));
             if (yRotDeg != 0.0D) poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) yRotDeg));
             if (zRotDeg != 0.0D) poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((float) zRotDeg));
+            if (scale != 1.0D) poseStack.scale((float) scale, (float) scale, (float) scale);
         }
     }
 
@@ -373,7 +383,8 @@ public class GoetyLayerRenderer {
                                 YsmRenderCompatConfig.brokenHaloZOffset.get(),
                                 YsmRenderCompatConfig.brokenHaloXRot.get(),
                                 YsmRenderCompatConfig.brokenHaloYRot.get(),
-                                YsmRenderCompatConfig.brokenHaloZRot.get()
+                                YsmRenderCompatConfig.brokenHaloZRot.get(),
+                                YsmRenderCompatConfig.brokenHaloScale.get()
                         );
                     } else if (hasHalo(player)) {
                         if (!YsmRenderCompatConfig.ascensionHaloEnabled.get()) continue;
@@ -383,7 +394,8 @@ public class GoetyLayerRenderer {
                                 YsmRenderCompatConfig.ascensionHaloZOffset.get(),
                                 YsmRenderCompatConfig.ascensionHaloXRot.get(),
                                 YsmRenderCompatConfig.ascensionHaloYRot.get(),
-                                YsmRenderCompatConfig.ascensionHaloZRot.get()
+                                YsmRenderCompatConfig.ascensionHaloZRot.get(),
+                                YsmRenderCompatConfig.ascensionHaloScale.get()
                         );
                     }
                     // If neither halo type, offsets stays null → skip.
@@ -461,7 +473,8 @@ public class GoetyLayerRenderer {
                         YsmRenderCompatConfig.haloOfTheEndZOffset.get(),
                         YsmRenderCompatConfig.haloOfTheEndXRot.get(),
                         YsmRenderCompatConfig.haloOfTheEndYRot.get(),
-                        YsmRenderCompatConfig.haloOfTheEndZRot.get()
+                        YsmRenderCompatConfig.haloOfTheEndZRot.get(),
+                        YsmRenderCompatConfig.haloOfTheEndScale.get()
                 );
                 renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
                         packedLight, limbSwing, limbSwingAmount, partialTick,
@@ -479,7 +492,8 @@ public class GoetyLayerRenderer {
                         YsmRenderCompatConfig.unholyHatZOffset.get(),
                         YsmRenderCompatConfig.unholyHatXRot.get(),
                         YsmRenderCompatConfig.unholyHatYRot.get(),
-                        YsmRenderCompatConfig.unholyHatZRot.get()
+                        YsmRenderCompatConfig.unholyHatZRot.get(),
+                        YsmRenderCompatConfig.unholyHatScale.get()
                 );
                 renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
                         packedLight, limbSwing, limbSwingAmount, partialTick,
@@ -497,7 +511,8 @@ public class GoetyLayerRenderer {
                         YsmRenderCompatConfig.unholyHatHaloZOffset.get(),
                         YsmRenderCompatConfig.unholyHatHaloXRot.get(),
                         YsmRenderCompatConfig.unholyHatHaloYRot.get(),
-                        YsmRenderCompatConfig.unholyHatHaloZRot.get()
+                        YsmRenderCompatConfig.unholyHatHaloZRot.get(),
+                        YsmRenderCompatConfig.unholyHatHaloScale.get()
                 );
                 renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
                         packedLight, limbSwing, limbSwingAmount, partialTick,
@@ -516,7 +531,8 @@ public class GoetyLayerRenderer {
                         YsmRenderCompatConfig.domainOfFadeZOffset.get(),
                         YsmRenderCompatConfig.domainOfFadeXRot.get(),
                         YsmRenderCompatConfig.domainOfFadeYRot.get(),
-                        YsmRenderCompatConfig.domainOfFadeZRot.get()
+                        YsmRenderCompatConfig.domainOfFadeZRot.get(),
+                        YsmRenderCompatConfig.domainOfFadeScale.get()
                 );
                 renderSingleCurioItem(player, item, offsets, poseStack, bufferSource,
                         packedLight, limbSwing, limbSwingAmount, partialTick,

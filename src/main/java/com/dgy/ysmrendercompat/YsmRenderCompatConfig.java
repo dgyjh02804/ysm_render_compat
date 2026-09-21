@@ -9,11 +9,13 @@ import net.minecraftforge.fml.config.ModConfig;
 /**
  * Client-side configuration for the YSM Render Compat mod.
  * <p>
- * Provides independent X/Y/Z position offsets and X/Y/Z rotation angles for
- * each halo type so users can fine-tune both placement and orientation.
+ * Provides independent X/Y/Z position offsets, X/Y/Z rotation angles and a
+ * render scale (size multiplier) for each halo type so users can fine-tune
+ * placement, orientation and size.
  * <p>
  * Position offsets are in pixels (1 block = 16 pixels).
  * Rotation angles are in degrees.
+ * Scale is a size multiplier (1.0 = original size, range 0.1 ~ 10.0).
  */
 @OnlyIn(Dist.CLIENT)
 public class YsmRenderCompatConfig {
@@ -22,6 +24,7 @@ public class YsmRenderCompatConfig {
 
     // ── ascension_halo ─────────────────────────────────────────────
     public static ForgeConfigSpec.BooleanValue ascensionHaloEnabled;
+    public static ForgeConfigSpec.DoubleValue ascensionHaloScale;
     public static ForgeConfigSpec.DoubleValue ascensionHaloXOffset;
     public static ForgeConfigSpec.DoubleValue ascensionHaloYOffset;
     public static ForgeConfigSpec.DoubleValue ascensionHaloZOffset;
@@ -31,6 +34,7 @@ public class YsmRenderCompatConfig {
 
     // ── broken_halo ────────────────────────────────────────────────
     public static ForgeConfigSpec.BooleanValue brokenHaloEnabled;
+    public static ForgeConfigSpec.DoubleValue brokenHaloScale;
     public static ForgeConfigSpec.DoubleValue brokenHaloXOffset;
     public static ForgeConfigSpec.DoubleValue brokenHaloYOffset;
     public static ForgeConfigSpec.DoubleValue brokenHaloZOffset;
@@ -40,6 +44,7 @@ public class YsmRenderCompatConfig {
 
     // ── halo_of_the_end ────────────────────────────────────────────
     public static ForgeConfigSpec.BooleanValue haloOfTheEndEnabled;
+    public static ForgeConfigSpec.DoubleValue haloOfTheEndScale;
     public static ForgeConfigSpec.DoubleValue haloOfTheEndXOffset;
     public static ForgeConfigSpec.DoubleValue haloOfTheEndYOffset;
     public static ForgeConfigSpec.DoubleValue haloOfTheEndZOffset;
@@ -49,6 +54,7 @@ public class YsmRenderCompatConfig {
 
     // ── unholy_hat ─────────────────────────────────────────────────
     public static ForgeConfigSpec.BooleanValue unholyHatEnabled;
+    public static ForgeConfigSpec.DoubleValue unholyHatScale;
     public static ForgeConfigSpec.DoubleValue unholyHatXOffset;
     public static ForgeConfigSpec.DoubleValue unholyHatYOffset;
     public static ForgeConfigSpec.DoubleValue unholyHatZOffset;
@@ -58,6 +64,7 @@ public class YsmRenderCompatConfig {
 
     // ── unholy_hat_halo ────────────────────────────────────────────
     public static ForgeConfigSpec.BooleanValue unholyHatHaloEnabled;
+    public static ForgeConfigSpec.DoubleValue unholyHatHaloScale;
     public static ForgeConfigSpec.DoubleValue unholyHatHaloXOffset;
     public static ForgeConfigSpec.DoubleValue unholyHatHaloYOffset;
     public static ForgeConfigSpec.DoubleValue unholyHatHaloZOffset;
@@ -67,6 +74,7 @@ public class YsmRenderCompatConfig {
 
     // ── the_domain_of_fade ──────────────────────────────────────────
     public static ForgeConfigSpec.BooleanValue domainOfFadeEnabled;
+    public static ForgeConfigSpec.DoubleValue domainOfFadeScale;
     public static ForgeConfigSpec.DoubleValue domainOfFadeXOffset;
     public static ForgeConfigSpec.DoubleValue domainOfFadeYOffset;
     public static ForgeConfigSpec.DoubleValue domainOfFadeZOffset;
@@ -78,9 +86,10 @@ public class YsmRenderCompatConfig {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
 
         builder.comment("YSM Render Compat - Client Settings",
-                "Adjust halo positions and rotations if effects appear at the wrong location or angle.",
+                "Adjust halo positions, rotations and sizes if effects appear at the wrong location, angle or scale.",
                 "Position offsets are in pixels (1 block = 16 pixels).",
                 "Rotation angles are in degrees.",
+                "Scale is a size multiplier: 1.0 = original size, 2.0 = twice as large, 0.5 = half size.",
                 "",
                 "Coordinate system (Minecraft world space):",
                 "  X = left(-) / right(+)",
@@ -106,6 +115,7 @@ public class YsmRenderCompatConfig {
                 "The standard golden halo granted by the Ascension ability.");
 
         ascensionHaloEnabled = builder.comment("Whether to render this halo.").define("enabled", true);
+        ascensionHaloScale = builder.comment("Render scale multiplier.", "1.0 = original size, 2.0 = twice as large, 0.5 = half size.").defineInRange("scale", 1.0D, 0.1D, 10.0D);
 
         builder.push("position");
         ascensionHaloXOffset = builder.comment("Horizontal offset (pixels).").defineInRange("xOffset", 0.0D, -128.0D, 128.0D);
@@ -127,6 +137,7 @@ public class YsmRenderCompatConfig {
         builder.comment("Position & rotation for the Broken Ascension Halo (goety_revelation:broken_halo).");
 
         brokenHaloEnabled = builder.comment("Whether to render this halo.").define("enabled", true);
+        brokenHaloScale = builder.comment("Render scale multiplier.", "1.0 = original size, 2.0 = twice as large, 0.5 = half size.").defineInRange("scale", 1.0D, 0.1D, 10.0D);
 
         builder.push("position");
         brokenHaloXOffset = builder.comment("Horizontal offset (pixels).").defineInRange("xOffset", 0.0D, -128.0D, 128.0D);
@@ -148,6 +159,7 @@ public class YsmRenderCompatConfig {
         builder.comment("Position & rotation for the Halo of the End (goety_revelation:halo_of_the_end).");
 
         haloOfTheEndEnabled = builder.comment("Whether to render this halo.").define("enabled", true);
+        haloOfTheEndScale = builder.comment("Render scale multiplier.", "1.0 = original size, 2.0 = twice as large, 0.5 = half size.").defineInRange("scale", 1.0D, 0.1D, 10.0D);
 
         builder.push("position");
         haloOfTheEndXOffset = builder.comment("Horizontal offset (pixels).").defineInRange("xOffset", 0.0D, -128.0D, 128.0D);
@@ -170,6 +182,7 @@ public class YsmRenderCompatConfig {
                 "The cursed halo from the base Goety mod.");
 
         unholyHatEnabled = builder.comment("Whether to render this halo.").define("enabled", true);
+        unholyHatScale = builder.comment("Render scale multiplier.", "1.0 = original size, 2.0 = twice as large, 0.5 = half size.").defineInRange("scale", 1.0D, 0.1D, 10.0D);
 
         builder.push("position");
         unholyHatXOffset = builder.comment("Horizontal offset (pixels).").defineInRange("xOffset", 0.0D, -128.0D, 128.0D);
@@ -192,6 +205,7 @@ public class YsmRenderCompatConfig {
                 "The halo-only variant from the base Goety mod.");
 
         unholyHatHaloEnabled = builder.comment("Whether to render this halo.").define("enabled", true);
+        unholyHatHaloScale = builder.comment("Render scale multiplier.", "1.0 = original size, 2.0 = twice as large, 0.5 = half size.").defineInRange("scale", 1.0D, 0.1D, 10.0D);
 
         builder.push("position");
         unholyHatHaloXOffset = builder.comment("Horizontal offset (pixels).").defineInRange("xOffset", 0.0D, -128.0D, 128.0D);
@@ -214,6 +228,7 @@ public class YsmRenderCompatConfig {
                 "A back-slot curios item from FantasyEnding that renders a cosmic halo effect.");
 
         domainOfFadeEnabled = builder.comment("Whether to render this effect.").define("enabled", true);
+        domainOfFadeScale = builder.comment("Render scale multiplier.", "1.0 = original size, 2.0 = twice as large, 0.5 = half size.").defineInRange("scale", 1.0D, 0.1D, 10.0D);
 
         builder.push("position");
         domainOfFadeXOffset = builder.comment("Horizontal offset (pixels).").defineInRange("xOffset", 0.0D, -128.0D, 128.0D);
