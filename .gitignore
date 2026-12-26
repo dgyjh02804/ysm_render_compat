@@ -32,6 +32,9 @@ z1gned/
 # Test mods
 mods2/
 
+# 本地临时工作目录（反编译产物 / 截图裁剪）
+temp/
+
 # OS
 .DS_Store
 Thumbs.db

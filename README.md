@@ -35,7 +35,7 @@ YSM 通过 Mixin 在 `EntityRenderDispatcher.render()` 级别拦截玩家渲染�
 ./gradlew build
 ```
 
-构建产物：`build/libs/ysm_render_compat-1.0.6.jar`
+构建产物：`build/libs/ysm_render_compat-1.0.7.jar`
 
 ## 使用
 
@@ -47,7 +47,8 @@ YSM 通过 Mixin 在 `EntityRenderDispatcher.render()` 级别拦截玩家渲染�
 4. **Goety** — 可选，GoetyRevelation 的前置，支持 `2.5.35.1` ~ `2.5.55.4`
 5. **GoetyRevelation** — 可选，支持 `2.2.6fix` ~ `2.3.3fix(1)`
 6. **FantasyEnding** — 可选，支持 `2.7.15` ~ `2.7.20`
-7. 其他前置：Patchouli；GoetyRevelation 2.3.x 还需 EndingLibrary
+7. **Icarus**（伊卡洛斯）— 可选，支持 `2.14.1`（需同时安装其必装前置 Caelus API、Resourceful Config、Common Network）
+8. 其他前置：Patchouli；GoetyRevelation 2.3.x 还需 EndingLibrary
 
 ### 配置
 
@@ -95,13 +96,33 @@ RenderLivingEvent.Post 触发
 
 **光环类型识别：**
 - `PlayerHaloLayer` 内部通过 `ATAHelper.hasHalo()` / `hasBrokenHalo()` 判断纹理。本 Mod 通过反射调用同一方法区分 ascension_halo 和 broken_halo。
-- Curios 物品不再通过 `CuriosLayer` 批量渲染（会带上无关物品）。本 Mod 改为通过反射直接调用 `CuriosFinder.findCurio()`（Goety）或 `ICuriosItemHandler.findFirstCurio()`（通用 Curios API）获取物品的 `ItemStack`、`CuriosRendererRegistry.getRenderer()` 获取 `ICurioRenderer`、构建 `SlotContext` 后调用 `ICurioRenderer.render()`，确保**仅目标光环的 ICurioRenderer 被调用**，完全隔离不洁长袍等其他 Curios 物品。
+- Curios 物品不再通过 `CuriosLayer` 批量渲染（会带上无关物品）。本 Mod 改为通过反射调用 `ICuriosItemHandler.findCurios(Item)` 取得 `SlotResult`，使用 Curios 生成的真实 `SlotContext`（其 `visible()` 来自 `ICurioStacksHandler.getRenders()`，被隐藏的饰品跳过）、`CuriosRendererRegistry.getRenderer()` 取得 `ICurioRenderer` 后调用 `ICurioRenderer.render()`，确保**仅目标光环的 ICurioRenderer 被调用**，完全隔离不洁长袍等其他 Curios 物品。
 - 通用 Curios 检测机制使本 Mod 无需依赖特定 Mod 的工具类：任何通过 Curios API 注册的物品均可检测和渲染。
 
 **Buffer 刷新：** `OdamaneHaloLayer.render()` 创建独立 BufferSource 渲染光环几何体，但在非 shader / 非特效路径下不调用 `endBatch()`。兼容层在所有图层渲染完成后显式调用 `mc.renderBuffers().bufferSource().endBatch()` 提交缓冲区，确保终末之环可见。
 
 ## 更新日志
 
+### 1.0.7
+
+> 从 1.0.6 之后累积的全部改动合并为本版本；开发过程中内部用过的 1.0.8–1.0.16 版本号不再作为单独版本存在。
+
+**新功能 / 兼容**
+- **适配 Curios 饰品栏隐藏**：被隐藏的终末之环 / 不洁圣冠 / 不洁圣冠光环 / 泡影之领域不再重放。重放改用 `ICuriosItemHandler.findCurios(Item)` 返回的真实 `SlotResult` / `SlotContext`（`visible()` 来自 Curios 的 `getRenders()`），不再硬编码 `"head"` / index 0 / `visible=true`；同一物品多份可见 stack 逐份渲染，隐藏则跳过；Curios API 缺失时只警告一次并安全降级
+- **Icarus 翅膀支持（两状态独立配置）**（Icarus 2.14.1，Forge 1.20.1）：Icarus 的 83 个 `icarus:*_wings` 由自定义 `RenderLayer` `dev.cammiescorner.icarus.client.renderers.WingsLayer` 绘制（不是 `ICurioRenderer`）；层循环按全限定类名精确命中并重放
+  - `[icarus] enabled`（默认 `true`）＋ `[icarus.normal]`、`[icarus.flying]` 两套独立配置；判据 `player.isFallFlying()`（`flying` = 鞘翅/翅膀滑翔，`normal` = 其余，**包含蹲下**）
+  - 每套各有：`scale`（默认 `1.0`，0.1~10）、`position.xOffset/yOffset/zOffset`（默认 normal `0 / -7 / 0`、flying `0 / 2 / 0`，范围 -128~128）、`rotation.xRot/yRot/zRot`（默认 `0`，范围 -180~180）
+  - 坐标空间：`general/useVanillaModelSpace=false`（默认）时，Icarus 分支自行补齐原版模型空间的 `scale(-1,-1,1)` + `translate(0,-1.501,0)`，再叠加该状态 offsets；该开关为 `true` 时外层已做，不重复补
+- **光环位置 / 旋转 / 尺寸配置**：6 种光环可各自独立调整 `enabled`、位置、旋转与 `scale`（0.1~10）；支持 `ascension_halo`、`broken_halo`、`halo_of_the_end`、`unholy_hat`、`unholy_hat_halo`、`the_domain_of_fade`
+- 新增实验性配置 `general/useVanillaModelSpace`（默认 `false`；打开后按原版坐标系重放光环）
+
+**渲染状态与稳定性**（开发记录 1.0.7–1.0.15 合并）
+- 泡影之领域的 `DomainOfFadeRenderer` 会泄漏 GL 状态：重放前预刷主缓冲，重放后恢复深度测试 / 深度写入 / 混合 / 剔除；后续扩展为精确恢复入场实测的 GL 状态、shader / 采样器纹理 / 纹理矩阵 / shader 颜色 / 雾 / glint alpha、模型视图矩阵与 PoseStack
+- 修复状态恢复顺序与死代码：精确恢复与强制恢复互斥、主缓冲 `endBatch()` 移到恢复之前、`GL11.glGetBoolean` 与 `glIsEnabled` 读数统一（交给 YSM 的状态满足 `out2 == in`）
+- 相关开关（`general/*`，默认值均为修好的那一边）：`exactGlStateRestore`、`restoreShaderAndTextures`、`restoreModelViewMatrix`、`restorePoseStackAfterReplay`、`preFlushBeforeReplay`、`flushWithDepthTest`、`forceRawGlStateRestore`（默认 false，仅 A/B）、`hideDomainGeometry`（默认 false，仅诊断）
+- 新增 `general/logRenderState` 诊断：`[state]` 每秒报告 calls/s、frames/s、GL 状态、`poseLeak`、`mvLeak`；`[fe]` 报告 FantasyEnding 重绘工具 / 钩子 / `LivingEntityRenderer.render` 调用计数以及重放触发实体（`evtEntity` / `evtRenderer` / `evtIsPlayer` / `replayPlayer/s` / `replayOther/s`）
+- 新增 `[config] non-default:` 启动自检；探针类 Mixin 在目标类不存在时只警告不崩溃
+- 已知未结：泡影之领域的「细白点线 / 分割线」仍在调查（多轮探针已排除几何体、GL 状态、shader/纹理、PoseStack/模型视图、重绘通道等）；详细记录见 `分析-泡影之领域白线.md`
 ### 1.0.6
 - 新增**大小（scale）配置**：6 种光环各自可独立调节渲染大小
 - 默认 `1.0`（原始大小），可调范围 `0.1` ~ `10.0`，`2.0` = 两倍大
