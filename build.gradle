@@ -6,7 +6,7 @@ plugins {
     id 'org.spongepowered.mixin' version '0.7.+'
 }
 
-version = '1.0.6'
+version = '1.0.16'
 group = 'com.dgy.ysmrendercompat'
 
 base {
@@ -92,4 +92,19 @@ classes.dependsOn(copyRefmapToClasses)
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    // 1.0.14: the two FantasyEnding probe mixins (RendererUtilsProbeMixin / ClientHooksProbeMixin) name
+    // their targets as strings, because FantasyEnding is an OPTIONAL dependency and therefore is not on
+    // the compile classpath. For a target the processor cannot resolve, Mixin's annotation processor
+    // reports "Mixin target ... could not be found" with message type MIXIN_SOFT_TARGET_NOT_FOUND, whose
+    // default kind is ERROR -- so merely writing the target as a string is not enough, compilation fails.
+    // The processor exposes each message type as an option named "MSG_<message type>", accepting
+    // note / warning / error / disabled. Downgrading this one to a warning is the correct setting for an
+    // optional target: the mixin is then kept as a SOFT target (applied if the class turns up at runtime,
+    // skipped otherwise) instead of failing the build.
+    // Their method descriptors are not guessed: they were read off the shipped
+    // fantasy_ending-1.20.1-2.7.20-all.jar with javap and are written out in full (RendererUtils has two
+    // methods named `render`, so the descriptor is what tells them apart).
+    // Mixins whose targets ARE resolvable (AccessorLivingEntityRenderer, LivingEntityRendererProbeMixin)
+    // keep full processor validation.
+    options.compilerArgs += ['-AMSG_MIXIN_SOFT_TARGET_NOT_FOUND=warning']
 }

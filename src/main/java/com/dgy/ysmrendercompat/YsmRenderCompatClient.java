@@ -1,6 +1,7 @@
 package com.dgy.ysmrendercompat;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -8,6 +9,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.ModList;
 import org.slf4j.Logger;
 
@@ -41,7 +43,15 @@ public class YsmRenderCompatClient {
         // Register resource reload listener to invalidate cached layers
         MinecraftForge.EVENT_BUS.addListener(YsmRenderCompatClient::onAddReloadListener);
 
+        // Frame counter for the general/logRenderState calls-per-frame diagnostic
+        MinecraftForge.EVENT_BUS.addListener(YsmRenderCompatClient::onRenderTick);
+
         LOGGER.info("YSM Render Compat initialized");
+
+        // 1.0.13: report every general-section switch that differs from its default, exactly once.
+        // If the config is not loaded yet at this point, the call does nothing and the render tick
+        // below retries it -- either way the line appears once, and never twice.
+        YsmRenderCompatConfig.logNonDefaultGeneralSwitches();
     }
 
     /**
@@ -56,6 +66,20 @@ public class YsmRenderCompatClient {
         // Skip if the vanilla PlayerRenderer handled this player (layers already ran)
         if (event.getRenderer() instanceof PlayerRenderer) return;
 
+        // 1.0.15: before the replay runs, record who actually triggered it. 1.0.14 left a contradiction
+        // (lerPlayer = 0, i.e. no LivingEntityRenderer.render call ever saw the local player, yet the
+        // halo is visible on the local player), so "which entity, which renderer class, is it the local
+        // player" has to be read at the one place that knows: here. Logging only - nothing below changes.
+        try {
+            boolean evtIsLocalPlayer = event.getEntity() == Minecraft.getInstance().player;
+            ReRenderProbe.evtEntity = ReRenderProbe.triggerLabel(event.getEntity());
+            ReRenderProbe.evtRenderer = ReRenderProbe.rendererFullName(event.getRenderer());
+            ReRenderProbe.evtIsPlayer = evtIsLocalPlayer;
+            ReRenderProbe.countReplay(evtIsLocalPlayer);
+        } catch (Throwable t) {
+            ReRenderProbe.probeError(t);
+        }
+
         // Replay halo render layers on top of the custom-rendered model
         GoetyLayerRenderer.renderEffects(
                 player,
@@ -64,6 +88,23 @@ public class YsmRenderCompatClient {
                 event.getPackedLight(),
                 event.getPartialTick()
         );
+    }
+
+    /**
+     * Feeds the frame counter used by {@code general/logRenderState}.
+     * <p>
+     * {@link TickEvent.RenderTickEvent} fires twice per client frame; only the
+     * {@link TickEvent.Phase#START} pass is counted so {@code frames/s} is the real frame rate
+     * and {@code calls/frame} stays meaningful.
+     */
+    private static void onRenderTick(TickEvent.RenderTickEvent event) {
+        // 1.0.13 fallback for the startup config self-check: if client setup ran before the config was
+        // loaded, this prints it on the first frame instead. Guarded inside, so it happens once.
+        YsmRenderCompatConfig.logNonDefaultGeneralSwitches();
+        if (event.phase != TickEvent.Phase.START) return;
+        GoetyLayerRenderer.onFrameTick();
+        // 1.0.14: same once-per-frame hook feeds the whole-entity re-render probe (see ReRenderProbe).
+        ReRenderProbe.onFrameTick();
     }
 
     /**
